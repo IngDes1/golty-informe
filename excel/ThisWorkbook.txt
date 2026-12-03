@@ -1,0 +1,16 @@
+' ======================================================================================
+'  Pegue este código en el módulo "ThisWorkbook" (Esta_libro) del Excel:
+'  Alt + F11 > panel izquierdo > Microsoft Excel Objetos > doble clic en ThisWorkbook
+' ======================================================================================
+Option Explicit
+
+' Publica el informe cada vez que el libro se guarda (incluido el autoguardado de SharePoint).
+' Con autoguardado publica como máximo cada 5 minutos (se cambia en modInformeGitHub).
+Private Sub Workbook_AfterSave(ByVal Success As Boolean)
+    If Success Then modInformeGitHub.AlGuardar
+End Sub
+
+' Si quedó una publicación pendiente, la hace antes de cerrar.
+Private Sub Workbook_BeforeClose(Cancel As Boolean)
+    modInformeGitHub.AlCerrar
+End Sub

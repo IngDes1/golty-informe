@@ -13,12 +13,12 @@
    CONFIGURACIÓN (puede cambiar estos valores sin tocar el resto)
    ===================================================================== */
 const CONFIG = {
-  archivoDatos: 'data.json',     // lo genera GitHub Actions a partir del Excel
+  archivoDatos: 'data.json',     // lo genera GitHub Actions con lo que publica la macro del Excel
   refrescarMin: 10,              // busca una publicación nueva cada X minutos
   metaCumplimiento: 0.95,        // meta de cumplimiento del plan al cierre del mes
   logo: 'logo-golty.png',
   empresa: 'Golty',
-  fuente: 'Excel "Capacidad planta Golty" · hoja PRO-<mes> y PORTADA'
+  fuente: 'Excel "Capacidad planta Golty" en SharePoint'
 };
 /* El script generar_datos.py reemplaza la siguiente línea al crear vista_previa.html */
 const DATOS_INCRUSTADOS = null;
@@ -309,7 +309,7 @@ body.open .drawer{transform:none;visibility:visible}
 </header>
 <nav class="mmonths" id="mmonths" aria-label="Mes del informe"></nav>
 
-<div id="screen" class="screen"><div class="box"><div class="loader"></div><h2>Cargando informe…</h2><p>Buscando la última publicación del Excel de capacidad de planta.</p></div></div>
+<div id="screen" class="screen"><div class="box"><div class="loader"></div><h2>Cargando informe…</h2><p>Buscando la última publicación del Excel de capacidad de planta en SharePoint.</p></div></div>
 
 <div class="layout" id="view" hidden>
   <aside class="side" aria-label="Navegación">
@@ -398,7 +398,7 @@ body.open .drawer{transform:none;visibility:visible}
     </section>
 
     <section class="blk" id="s-hist">
-      <div class="bh"><div><h2>Histórico de meses publicados</h2><p>Cada Excel que se sube a la carpeta <b>datos</b> del repositorio agrega un mes. Haz clic en un mes para verlo.</p></div></div>
+      <div class="bh"><div><h2>Histórico de meses publicados</h2><p>Cada mes que se publica desde su Excel queda guardado. Haz clic en un mes para verlo.</p></div></div>
       <div class="g2 g2h">
         <div class="card" style="padding:6px 10px"><div class="tw"><table id="histTable"></table></div></div>
         <div class="card"><h3>Cumplimiento al cierre de cada mes</h3><p class="sub" id="histSub">Unidades entregadas ÷ plan.</p><div class="cbox" style="height:240px"><canvas id="cHist" aria-label="Cumplimiento por mes"></canvas></div></div>
@@ -505,7 +505,7 @@ function pintar(){
   const pubTxt=pub?pub.toLocaleString('es-CO',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
   $('status').innerHTML=`<i class="${viejo?'old':''}"></i>Publicado <b>${pubTxt}</b>`;
   $('tbSub').textContent=`${CONFIG.empresa} · ${etiquetaMes(M)}`;
-  $('fuente').textContent=`${M.archivo} · hoja ${M.hoja}`;
+  $('fuente').textContent=`${M.archivo} · hoja ${M.hoja}${M.publicadoPor?' · publicado por '+M.publicadoPor:''}`;
   $('pubFoot').textContent='Última publicación: '+pubTxt;
   const R=M.responsables||{};
   $('firmas').innerHTML=[['Elaboró',R.elaboro],['Revisó',R.reviso],['Aprobó',R.aprobo],['Versión',R.version]].filter(x=>x[1]).map(([k,v])=>`<span>${k}: <b>${esc(v)}</b></span>`).join('');
@@ -520,7 +520,7 @@ function pintar(){
   if(!fin&&T.falta) fr.push(`Para cerrar el plan faltan <b>${n0(T.falta)} unidades</b> en ${dh.restantes} días hábiles: <b>${n0(Math.ceil(porDia))} por día</b>.`);
   fr.push(`De ${T.refsConPlan} referencias con plan, <b>${T.completas}</b> están completas, <b>${T.iniciadas}</b> en proceso y <b>${T.sinIniciar}</b> sin entregas.`);
   $('lead').innerHTML=fr.join(' ');
-  const av=[...(M.avisos||[])]; if(viejo&&!DATOS_INCRUSTADOS) av.unshift('El informe no se ha publicado en los últimos 3 días.');
+  const av=[...(M.avisos||[])]; if(viejo&&!DATOS_INCRUSTADOS) av.unshift('No hay publicaciones desde el Excel en los últimos 3 días.');
   if(DATOS_INCRUSTADOS) av.push('Vista previa con los datos incrustados del Excel.');
   $('notices').innerHTML=av.map(a=>`<div class="notice">⚠ ${esc(a)}</div>`).join('');
 
@@ -749,7 +749,7 @@ async function actualizar(manual=false){
   }catch(err){
     console.error(err);
     if(D) toast('No se pudo buscar una publicación nueva; se muestra la última cargada.');
-    else if(err.code===404) pantalla('<h2>El informe aún no se ha publicado</h2><p>Suba el Excel del mes a la carpeta <b>datos</b> del repositorio y espere 1 o 2 minutos a que GitHub lo publique.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button>');
+    else if(err.code===404) pantalla('<h2>El informe aún no se ha publicado</h2><p>Abra el Excel de capacidad de planta en SharePoint (Excel de escritorio) y pulse <b>Publicar informe</b>. La página se actualiza en 1 o 2 minutos.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button>');
     else if(location.protocol==='file:') pantalla('<h2>Abra el informe desde GitHub Pages</h2><p>Al abrir <b>index.html</b> con doble clic el navegador no deja leer <b>data.json</b>. Use la dirección de GitHub Pages, o abra <b>vista_previa.html</b>, que trae los datos incluidos.</p>');
     else pantalla(`<h2>No se pudo cargar el informe</h2><p>Revisa la conexión a internet e intenta de nuevo.</p><p class="small">${esc(err.message)}</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button>`);
   }finally{ cargando=false; $('btnRefresh').classList.remove('spin'); }
