@@ -1,0 +1,10 @@
+# archivos temporales de Excel
+~$*.xlsx
+~$*.xlsm
+# se generan automáticamente
+sitio/
+vista_previa.html
+data.json
+__pycache__/
+.DS_Store
+Thumbs.db

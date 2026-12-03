@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacidad de planta · Golty</title>
+<link rel="icon" href="logo-golty.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+/* =====================================================================
+   CONFIGURACIÓN (puede cambiar estos valores sin tocar el resto)
+   ===================================================================== */
+const CONFIG = {
+  archivoDatos: 'data.json',     // lo genera GitHub Actions a partir del Excel
+  refrescarMin: 10,              // busca una publicación nueva cada X minutos
+  metaCumplimiento: 0.95,        // meta de cumplimiento del plan al cierre del mes
+  logo: 'logo-golty.png',
+  empresa: 'Golty',
+  fuente: 'Excel "Capacidad planta Golty" · hoja PRO-<mes> y PORTADA'
+};
+/* El script generar_datos.py reemplaza la siguiente línea al crear vista_previa.html */
+const DATOS_INCRUSTADOS = null;
+</script>
+<style>
+:root{
+  --bg:#F7F8FA; --surface:#FFFFFF; --ink:#0F172A; --ink-2:#334155; --muted:#64748B; --faint:#94A3B8;
+  --line:#E2E8F0; --line-2:#F1F5F9;
+  --brand:#F1563F;               /* Pantone corporativo Golty */
+  --brand-ink:#C2412D;           /* mismo tono, más oscuro para textos pequeños */
+  --brand-2:#F79A8B; --brand-soft:#FEF0ED; --brand-pale:#FBD3CB;
+  --slate:#475569;
+  --ok:#15803D; --ok-bg:#ECFDF3; --warn:#B45309; --warn-bg:#FFF7ED; --bad:#9F1239; --bad-bg:#FFF1F2;
+  --r:16px; --shadow:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.04);
+  --shadow-h:0 4px 6px rgba(15,23,42,.04),0 12px 32px rgba(15,23,42,.08);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+html,body{margin:0}
+body{font-family:Montserrat,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+
+/* ---------- barra superior ---------- */
+.topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1560px;margin:0 auto;height:72px;padding:0 32px;display:flex;align-items:center;gap:24px}
+.logos{display:flex;align-items:center;gap:20px;flex:none}
+.logos img{display:block;height:40px;width:auto}
+.logos .alt{font-weight:700;font-size:22px;color:#58595B;border-bottom:3px solid var(--brand);line-height:1.1}
+.tb-title{min-width:0;border-left:1px solid var(--line);padding-left:24px}
+.tb-title b{display:block;font-size:15px;font-weight:600;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-title span{font-size:12px;color:var(--muted)}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.status i{width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 4px rgba(34,197,94,.15)}
+.status i.old{background:#F59E0B;box-shadow:0 0 0 4px rgba(245,158,11,.15)}
+.status b{color:var(--ink-2);font-weight:600}
+.ib{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;transition:background .15s,border-color .15s}
+.ib:hover{background:var(--bg);border-color:#CBD5E1}
+.ib svg{width:16px;height:16px}
+.ib.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.accent{height:3px;background:var(--brand)}
+
+/* ---------- estructura ---------- */
+.layout{max-width:1560px;margin:0 auto;padding:28px 32px 48px;display:grid;grid-template-columns:232px minmax(0,1fr);gap:32px;align-items:start}
+.layout>main{min-width:0;overflow-x:clip}
+.side{position:sticky;top:104px}
+.side h6{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.mlist{list-style:none;margin:0 0 28px;padding:0;display:flex;flex-direction:column;gap:2px}
+.mlist button{width:100%;display:flex;align-items:center;gap:10px;padding:8px 12px;border:0;background:none;border-radius:10px;cursor:pointer;text-align:left;font-size:13.5px;color:var(--ink-2);font-weight:500;transition:background .12s}
+.mlist button:hover{background:#fff;box-shadow:var(--shadow)}
+.mlist button[aria-pressed=true]{background:var(--ink);color:#fff}
+.mlist button[aria-pressed=true] .mv{color:#CBD5E1}
+.mlist .md{width:7px;height:7px;border-radius:50%;flex:none;background:var(--line)}
+.md.ok{background:var(--ok)} .md.bad{background:var(--bad)} .md.warn{background:var(--warn)}
+.mlist .mv{margin-left:auto;font-size:11.5px;color:var(--muted);font-weight:500}
+.nav{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+.nav a{display:block;padding:6px 14px;font-size:13px;color:var(--muted);text-decoration:none;margin-left:-1px;border-left:2px solid transparent}
+.nav a:hover{color:var(--ink)}
+.nav a.on{color:var(--ink);border-left-color:var(--brand);font-weight:600}
+.side .legendm{margin-top:24px;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;gap:5px}
+.side .legendm span{display:flex;align-items:center;gap:8px}
+.side .legendm i{width:7px;height:7px;border-radius:50%}
+.mmonths{display:none}
+
+/* ---------- portada ---------- */
+.cover{padding:4px 0 8px;position:relative}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--brand-ink)}
+.cover h1{margin:8px 0 12px;font-size:38px;line-height:1.1;font-weight:600;letter-spacing:-1.2px;max-width:900px}
+.cover h1 span{color:var(--faint);font-weight:300}
+.lead{max-width:920px;font-size:16px;line-height:1.7;color:var(--ink-2);font-weight:400;margin:0}
+.lead b{color:var(--ink);font-weight:600}
+.lead .ok{color:var(--ok);font-weight:600} .lead .bad{color:var(--bad);font-weight:600} .lead .warn{color:var(--warn);font-weight:600}
+.notice{display:flex;gap:10px;align-items:center;background:var(--warn-bg);color:var(--warn);border:1px solid #FED7AA;border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:500;margin-top:16px}
+
+section.blk{margin-top:44px;position:relative}
+.bh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.bh h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.4px}
+.bh p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.card{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:22px 24px}
+.card h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.1px}
+.card .sub{margin:2px 0 16px;font-size:12.5px;color:var(--muted)}
+.tap{cursor:pointer;transition:box-shadow .2s,transform .2s,border-color .2s}
+.tap:hover{box-shadow:var(--shadow-h);transform:translateY(-2px);border-color:#CBD5E1}
+.more{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--brand-ink)}
+.more svg{width:14px;height:14px;transition:transform .15s}
+.tap:hover .more svg{transform:translateX(3px)}
+
+/* ---------- indicadores con medidor ---------- */
+.groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.grp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.grp-h{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line-2);background:linear-gradient(180deg,#FFFBFA,#fff)}
+.grp-h i{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--brand-soft);color:var(--brand-ink)}
+.grp-h i svg{width:16px;height:16px}
+.grp-h b{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.grp-h span{margin-left:auto;font-size:11.5px;color:var(--muted)}
+.items{display:flex;flex-direction:column;flex:1}
+.items .sc{border-radius:0;border:0;box-shadow:none;border-top:1px solid var(--line-2);flex:1}
+.items .sc:first-child{border-top:0}
+.items .sc.tap:hover{transform:none;box-shadow:none;background:#FFFBFA}
+.sc{display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px}
+.sc-top{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.gauge{position:relative;width:76px;height:76px;flex:none}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .gv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--muted);font-weight:500}
+.gauge .gv b{font-size:14px;color:var(--ink);font-weight:600}
+.sc .k{font-size:12.5px;color:var(--muted);font-weight:500}
+.sc .v{font-size:32px;font-weight:600;letter-spacing:-1px;line-height:1.1;margin-top:6px;white-space:nowrap}
+.sc .v small{display:block;white-space:normal;letter-spacing:0;margin:4px 0 0 3px;font-size:12px;font-weight:500;color:var(--muted)}
+.sc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:14px;border-top:1px solid var(--line-2);flex-wrap:wrap}
+.tagS{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.tagS i{width:8px;height:8px;border-radius:50%}
+.tagS.ok{color:var(--ok)} .tagS.ok i{background:var(--ok)}
+.tagS.bad{color:var(--bad)} .tagS.bad i{background:var(--bad)}
+.tagS.warn{color:var(--warn)} .tagS.warn i{background:var(--warn)}
+.tagS.neu{color:var(--muted)} .tagS.neu i{background:var(--faint)}
+.dl{font-size:12px;color:var(--muted)}
+.dl b{font-weight:600;color:var(--ink-2)}
+
+/* ---------- construcciones ---------- */
+.lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.ln{padding:18px 18px 16px;display:flex;flex-direction:column;gap:12px;position:relative}
+.ln.dim{opacity:.72}
+.ln-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.ln-h b{font-size:15px;font-weight:600}
+.ln-h small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.info{background:var(--brand-soft);color:var(--brand-ink)}
+.pill.off{background:var(--line-2);color:var(--muted)} .pill.off::before{display:none}
+.ln-m{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ln-m div{background:var(--bg);border-radius:10px;padding:8px 8px;min-width:0}
+.ln-m b{display:block;font-size:15px;font-weight:600;letter-spacing:-.3px}
+.ln-m span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.bar{position:relative;height:6px;border-radius:3px;background:var(--line-2);overflow:visible}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--brand);max-width:100%}
+.bar u{position:absolute;top:-3px;width:2px;height:12px;background:var(--ink);border-radius:1px;text-decoration:none}
+.ln-f{display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line-2);padding-top:10px}
+.seg{display:inline-flex;background:var(--line-2);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.08),0 1px 3px rgba(15,23,42,.06)}
+
+/* tablas */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line-2);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-weight:500}
+tbody tr.row{cursor:pointer}
+tbody tr.row:hover td{background:var(--bg)}
+tr.tot td{font-weight:600;border-top:1px solid var(--line);border-bottom:0}
+th.sort{cursor:pointer;user-select:none}
+th.sort:hover{color:var(--ink)}
+th.sort.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--brand)}
+td.tx,th.tx{text-align:left;white-space:normal}
+td.tx{min-width:150px;max-width:280px;line-height:1.35;font-size:12.5px}
+td .pb{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+td .pb .bar{width:52px;flex:none}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search{height:36px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;width:240px;max-width:100%;font-size:13px}
+.search:focus{outline:2px solid var(--brand);outline-offset:0;border-color:transparent}
+.count{font-size:12px;color:var(--muted)}
+
+/* gráficas */
+.cbox{position:relative;height:300px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:8px 0 14px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:12px;height:12px;border-radius:3px}
+.legend i.lk{height:3px;border-radius:2px}
+.legend i.dash{height:0;border-top:2px dashed var(--slate);border-radius:0;background:none!important}
+.trend{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
+.facts{display:flex;flex-direction:column;padding:6px 22px}
+.fact{padding:16px 0;border-bottom:1px solid var(--line-2)}
+.fact:last-child{border-bottom:0}
+.fact span{font-size:12px;color:var(--muted)}
+.fact b{display:block;font-size:22px;font-weight:600;letter-spacing:-.5px;margin-top:2px}
+.fact small{font-size:12px;color:var(--ink-2)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.g2h{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mt16{margin-top:16px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line-2)}
+.list li:last-child{border-bottom:0}
+.list .k span{display:block;font-size:11.5px;color:var(--muted)}
+.list .n{font-weight:600;font-size:15px;text-align:right}
+.list .n small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+
+.source{margin-top:52px;padding-top:20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.source b{color:var(--ink-2);font-weight:600}
+.firmas{display:flex;gap:22px;flex-wrap:wrap}
+
+.screen{min-height:60vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.screen .box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:34px;max-width:520px;text-align:center;box-shadow:var(--shadow-h)}
+.screen h2{margin:0 0 8px;font-size:19px;font-weight:600}
+.screen p{color:var(--muted);margin:0 0 16px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer}
+.loader{width:40px;height:40px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}
+
+/* panel de detalle */
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.32);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:#fff;z-index:41;transform:translateX(100%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility .3s;display:flex;flex-direction:column;box-shadow:-24px 0 60px rgba(15,23,42,.18)}
+body.open{overflow:hidden}
+body.open .scrim{opacity:1;pointer-events:auto}
+body.open .drawer{transform:none;visibility:visible}
+.dr-h{padding:26px 32px 20px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:flex-start;position:relative}
+.dr-h::before{content:'';position:absolute;left:0;top:0;right:0;height:3px;background:var(--brand)}
+.dr-h h2{margin:4px 0 0;font-size:24px;font-weight:600;letter-spacing:-.6px}
+.dr-h p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.dr-x{margin-left:auto;width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:20px;line-height:1;flex:none;color:var(--ink-2)}
+.dr-x:hover{background:var(--bg)}
+.dr-b{padding:24px 32px 40px;overflow-y:auto;flex:1}
+.dr-b h4{margin:28px 0 12px;font-size:13px;font-weight:600}
+.dr-b h4:first-child{margin-top:0}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.mini b{display:block;font-size:22px;font-weight:600;letter-spacing:-.5px}
+.mini span{font-size:11.5px;color:var(--muted)}
+.otbl th,.otbl td{padding:9px 8px;font-size:12.5px}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:13px;background:var(--bg);border-radius:12px}
+.kv{list-style:none;margin:0;padding:0}
+.kv li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line-2);font-size:13px}
+.kv li span{color:var(--muted)}
+.small{font-size:11.5px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;font-size:13px;z-index:60;display:none;max-width:90vw;box-shadow:var(--shadow-h)}
+
+/* decoración: cuadrícula y balón (líneas finas, muy tenues) */
+.bp{position:absolute;pointer-events:none;z-index:0}
+.cover>*:not(.bp),.blk>*:not(.bp){position:relative;z-index:1}
+.bp-grid{inset:-28px -32px -10px -32px;background-image:linear-gradient(rgba(241,86,63,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(241,86,63,.06) 1px,transparent 1px);background-size:28px 28px;
+  -webkit-mask-image:radial-gradient(ellipse 70% 90% at 85% 20%,#000 25%,transparent 75%);mask-image:radial-gradient(ellipse 70% 90% at 85% 20%,#000 25%,transparent 75%)}
+.bp-ball{right:0;top:-34px;width:min(30%,300px);aspect-ratio:1;opacity:.12;color:var(--brand)}
+.dr-h .bp-ball{right:70px;top:-60px;width:200px;opacity:.08}
+.dr-h>*:not(.bp){position:relative;z-index:1}
+
+@media (max-width:1320px){.groups{grid-template-columns:minmax(0,1fr)}.items{flex-direction:row}.items .sc{border-top:0;border-left:1px solid var(--line-2);flex:1 1 0;min-width:0}.items .sc:first-child{border-left:0}.trend{grid-template-columns:minmax(0,1fr)}.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 16px}.fact{border-bottom:0}}
+@media (max-width:1080px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .mmonths{display:flex;gap:6px;overflow-x:auto;padding:12px 32px;background:#fff;border-bottom:1px solid var(--line);scrollbar-width:none;position:sticky;top:72px;z-index:19}
+  .mmonths::-webkit-scrollbar{display:none}
+  .mmonths button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+  .mmonths button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .g2,.g3{grid-template-columns:minmax(0,1fr)}
+  .tb-title{display:none}
+}
+@media (max-width:640px){
+  .topbar-in{padding:0 16px;gap:12px;height:64px}
+  .logos img{height:32px}
+  .status{display:none}.ib span{display:none}.ib{padding:0 10px}
+  .mmonths{padding:10px 16px;top:64px}
+  .layout{padding:20px 16px 40px}
+  .cover h1{font-size:28px}.lead{font-size:15px}
+  .items{flex-direction:column}.items .sc{border-left:0;border-top:1px solid var(--line-2)}.items .sc:first-child{border-top:0}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dr-h,.dr-b{padding-left:18px;padding-right:18px}
+  .bp-ball{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+@media print{.topbar{position:static}.side,.mmonths,.tb-right,.more,.bp{display:none!important}.layout{grid-template-columns:1fr}.card{break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ball" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+    <circle cx="100" cy="100" r="96"/>
+    <path d="M100 66 132 89 120 127H80L68 89Z"/>
+    <path d="M100 66V34M132 89l30-10M120 127l19 26M80 127l-19 26M68 89 38 79"/>
+    <path d="M100 34 70 14M100 34l30-20M162 79l16-28M162 79l20 27M139 153l33-2M139 153l-9 32M61 153l9 32M61 153l-33-2M38 79 18 106M38 79 22 51"/>
+  </symbol>
+</svg>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="logos" id="logo"></div>
+    <div class="tb-title"><b>Capacidad de planta · cumplimiento del plan</b><span id="tbSub">Golty</span></div>
+    <div class="tb-right">
+      <div class="status" id="status"></div>
+      <button class="ib" id="btnRefresh" type="button" title="Buscar la última publicación"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span>Actualizar</span></button>
+      <button class="ib" id="btnFs" type="button" title="Pantalla completa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg><span>Pantalla completa</span></button>
+    </div>
+  </div>
+  <div class="accent" aria-hidden="true"></div>
+</header>
+<nav class="mmonths" id="mmonths" aria-label="Mes del informe"></nav>
+
+<div id="screen" class="screen"><div class="box"><div class="loader"></div><h2>Cargando informe…</h2><p>Buscando la última publicación del Excel de capacidad de planta.</p></div></div>
+
+<div class="layout" id="view" hidden>
+  <aside class="side" aria-label="Navegación">
+    <h6>Mes</h6>
+    <ul class="mlist" id="mlist"></ul>
+    <h6>Secciones</h6>
+    <ul class="nav" id="nav">
+      <li><a href="#s-resumen">Resumen del mes</a></li>
+      <li><a href="#s-cons">Por construcción</a></li>
+      <li><a href="#s-avance">Avance del mes</a></li>
+      <li><a href="#s-ifas">Entregas (IFA)</a></li>
+      <li><a href="#s-refs">Referencias</a></li>
+      <li><a href="#s-otros">Vélez y otros registros</a></li>
+      <li><a href="#s-hist">Histórico</a></li>
+    </ul>
+    <div class="legendm"><span><i style="background:var(--ok)"></i>Al ritmo esperado o mejor</span><span><i style="background:var(--warn)"></i>Cerca del ritmo esperado</span><span><i style="background:var(--bad)"></i>Por debajo del ritmo</span></div>
+  </aside>
+
+  <main>
+    <section class="cover" id="s-resumen">
+      <div class="bp bp-grid" aria-hidden="true"></div>
+      <svg class="bp bp-ball" aria-hidden="true"><use href="#ball"/></svg>
+      <div class="eyebrow" id="eyebrow"></div>
+      <h1 id="h1"></h1>
+      <p class="lead" id="lead"></p>
+      <div id="notices"></div>
+    </section>
+
+    <section class="blk" aria-label="Indicadores principales" style="margin-top:28px">
+      <div class="groups" id="score"></div>
+    </section>
+
+    <section class="blk" id="s-cons">
+      <div class="bh"><div><h2>Cumplimiento por construcción</h2><p>Plan del mes frente a unidades entregadas (IFA). Haz clic en una construcción para ver sus referencias.</p></div>
+        <div class="seg" id="consView"><button type="button" data-v="tiles" aria-pressed="true">Tarjetas</button><button type="button" data-v="table" aria-pressed="false">Tabla</button></div></div>
+      <div class="lines" id="cons"></div>
+      <div class="card" id="consTableBox" hidden style="padding:6px 10px"><div class="tw"><table id="consTable"></table></div></div>
+      <div class="g2 mt16">
+        <div class="card"><h3>Plan y entregas por construcción</h3><p class="sub">Unidades del mes.</p>
+          <div class="legend"><span><i style="background:var(--brand-pale)"></i>Plan</span><span><i style="background:var(--brand)"></i>Entregadas</span></div>
+          <div class="cbox"><canvas id="cCons" aria-label="Plan y entregas por construcción"></canvas></div></div>
+        <div class="card"><h3>Plan y entregas por familia</h3><p class="sub">Fútbol, baloncesto y PVC.</p>
+          <div class="legend"><span><i style="background:var(--brand-pale)"></i>Plan</span><span><i style="background:var(--brand)"></i>Entregadas</span></div>
+          <div class="cbox"><canvas id="cFam" aria-label="Plan y entregas por familia"></canvas></div></div>
+      </div>
+    </section>
+
+    <section class="blk" id="s-avance">
+      <div class="bh"><div><h2>Avance del mes</h2><p id="avSub">Unidades entregadas acumuladas frente al ritmo necesario para cumplir el plan.</p></div></div>
+      <div class="trend">
+        <div class="card">
+          <h3>Entregas acumuladas por día hábil</h3><p class="sub" id="tSub" style="margin-bottom:0"></p>
+          <div class="legend"><span><i style="background:var(--brand-pale)"></i>Entregas del día</span><span><i class="lk" style="background:var(--brand)"></i>Acumulado real</span><span><i class="dash"></i>Ritmo esperado (plan ÷ días hábiles)</span></div>
+          <div class="cbox" style="height:340px"><canvas id="cAvance" aria-label="Avance acumulado del mes"></canvas></div>
+        </div>
+        <div class="card facts" id="facts"></div>
+      </div>
+    </section>
+
+    <section class="blk" id="s-ifas">
+      <div class="bh"><div><h2>Entregas registradas (IFA)</h2><p>Cada IFA es una entrega de producto terminado. Haz clic para ver las referencias que incluye.</p></div></div>
+      <div class="card" style="padding:6px 10px"><div class="tw"><table id="ifaTable"></table></div></div>
+    </section>
+
+    <section class="blk" id="s-refs">
+      <div class="bh"><div><h2>Detalle por referencia</h2><p>Haz clic en una referencia para ver sus entregas.</p></div>
+        <div class="tools"><input class="search" id="q" type="search" placeholder="Buscar código o descripción" aria-label="Buscar referencia"><span class="count" id="refCount"></span></div></div>
+      <div class="seg" id="refSeg" style="margin-bottom:12px">
+        <button type="button" data-f="plan" aria-pressed="true">Con plan</button>
+        <button type="button" data-f="sin" aria-pressed="false">Sin iniciar</button>
+        <button type="button" data-f="proc" aria-pressed="false">En proceso</button>
+        <button type="button" data-f="comp" aria-pressed="false">Completas</button>
+        <button type="button" data-f="exc" aria-pressed="false">Con excesos</button>
+        <button type="button" data-f="todas" aria-pressed="false">Todas</button>
+      </div>
+      <div class="card" style="padding:6px 10px"><div class="tw"><table id="refTable"></table></div></div>
+    </section>
+
+    <section class="blk" id="s-otros">
+      <div class="bh"><div><h2>Vélez y otros registros</h2><p>Resumen de la hoja PORTADA y hojas complementarias del Excel.</p></div></div>
+      <div class="g3">
+        <div class="card"><h3>Vélez</h3><p class="sub">Bloque VELEZ de la hoja PORTADA.</p><ul class="list" id="velez"></ul></div>
+        <div class="card"><h3>Segundas</h3><p class="sub">Hoja SEGUNDAS.</p><div id="segundas"></div></div>
+        <div class="card"><h3>IFAs adelantados</h3><p class="sub">Hoja IFAS ADELANTADOS.</p><div id="adelantados"></div></div>
+      </div>
+    </section>
+
+    <section class="blk" id="s-hist">
+      <div class="bh"><div><h2>Histórico de meses publicados</h2><p>Cada Excel que se sube a la carpeta <b>datos</b> del repositorio agrega un mes. Haz clic en un mes para verlo.</p></div></div>
+      <div class="g2 g2h">
+        <div class="card" style="padding:6px 10px"><div class="tw"><table id="histTable"></table></div></div>
+        <div class="card"><h3>Cumplimiento al cierre de cada mes</h3><p class="sub" id="histSub">Unidades entregadas ÷ plan.</p><div class="cbox" style="height:240px"><canvas id="cHist" aria-label="Cumplimiento por mes"></canvas></div></div>
+      </div>
+    </section>
+
+    <footer class="source"><span>Fuente: <b id="fuente"></b></span><span class="firmas" id="firmas"></span><span id="pubFoot"></span></footer>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle">
+  <div class="dr-h"><svg class="bp bp-ball" aria-hidden="true"><use href="#ball"/></svg><div><div class="eyebrow" id="drEye"></div><h2 id="drTitle"></h2><p id="drSub"></p></div><button class="dr-x" id="drClose" type="button" aria-label="Cerrar">×</button></div>
+  <div class="dr-b" id="drBody"></div>
+</aside>
+
+<script>
+/* ===================== logo ===================== */
+(()=>{ const el=document.getElementById('logo'), img=new Image(); img.alt=CONFIG.empresa;
+  img.onerror=()=>{ el.innerHTML=`<span class="alt">${CONFIG.empresa.toLowerCase()}</span>`; }; img.src=CONFIG.logo; el.replaceChildren(img); })();
+
+/* ===================== utilidades ===================== */
+const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const MES3=MESES.map(m=>m.slice(0,3));
+const fmt=new Intl.NumberFormat('es-CO',{maximumFractionDigits:0});
+const fmt1=new Intl.NumberFormat('es-CO',{maximumFractionDigits:1});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n0=v=>v==null?'—':fmt.format(v);
+const pct=v=>v==null?'—':fmt1.format(v*100)+'%';
+const fecha=s=>s?new Date(s+'T12:00:00'):null;
+const fd=s=>s?fecha(s).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'}).replace('.',''):'—';
+const fds=s=>s?fecha(s).toLocaleDateString('es-CO',{day:'numeric',month:'short'}).replace('.',''):'—';
+const cap=s=>s?String(s).toLowerCase().replace(/(^|[\s(/-])([a-záéíóúñ])/g,(m,a,b)=>a+b.toUpperCase()):s;
+const nom=s=>cap(String(s||'').replace(/[,.\s]+$/,''));
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
+const tint=(hex,a)=>{ const n=parseInt(hex.slice(1),16); return `rgba(${n>>16},${n>>8&255},${n&255},${a})`; };
+function toast(m,ms=4500){ const t=$('toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>t.style.display='none',ms); }
+const ARR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
+const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+
+/* ===================== estado ===================== */
+let D=null, M=null, mesSel=null, cargando=false, ultimaLectura=null, vistaCons='tiles', filtroRef='plan', orden={k:'plan',d:-1}, q='';
+const charts={};
+function mk(id,cfg){ if(charts[id]) charts[id].destroy(); const el=$(id); if(!el) return; charts[id]=new Chart(el,cfg); }
+
+/* ritmo esperado: proporción de días hábiles transcurridos */
+const esperado=m=>m.diasHabiles.total?m.diasHabiles.transcurridos/m.diasHabiles.total:null;
+const cerrado=m=>m.diasHabiles.restantes===0;
+/* estado frente al ritmo esperado: ok ≥ esperado · warn ≥ 85 % del esperado · bad por debajo */
+function estRitmo(v,m){ const e=cerrado(m)?CONFIG.metaCumplimiento:esperado(m); if(v==null||e==null) return 'neu'; if(e===0) return 'neu'; return v>=e?'ok':v>=e*.85?'warn':'bad'; }
+function estRef(r){ if(!r.plan) return r.entregadas?pill('info','Sin plan'):pill('off','Sin plan');
+  if(r.entregadas>=r.plan) return pill('ok',r.excesos?'Completa + exceso':'Completa');
+  if(r.entregadas>0) return pill('warn','En proceso'); return pill('bad','Sin iniciar'); }
+const barra=(v,meta,color)=>`<div class="bar"><i style="width:${v==null?0:Math.min(v,1)*100}%;${color?`background:${color}`:''}"></i>${meta!=null?`<u style="left:calc(${Math.min(meta,1)*100}% - 1px)" title="Esperado ${pct(meta)}"></u>`:''}</div>`;
+
+/* ===================== Chart.js: estilo común ===================== */
+Chart.defaults.font.family='Montserrat, sans-serif'; Chart.defaults.font.size=11; Chart.defaults.color='#64748B';
+Chart.defaults.plugins.legend.display=false;
+Object.assign(Chart.defaults.plugins.tooltip,{backgroundColor:'#0F172A',titleColor:'#fff',bodyColor:'#E2E8F0',footerColor:'#94A3B8',padding:12,cornerRadius:10,titleFont:{weight:'600',size:12.5},bodyFont:{size:12},footerFont:{size:11,weight:'500'},boxPadding:5,usePointStyle:true,caretSize:6});
+Chart.defaults.elements.bar.borderRadius=4; Chart.defaults.elements.bar.borderSkipped='start';
+Chart.defaults.elements.line.borderWidth=2; Chart.defaults.elements.point.radius=3.5; Chart.defaults.elements.point.hoverRadius=6;
+Chart.defaults.elements.point.borderWidth=2; Chart.defaults.elements.point.backgroundColor='#fff';
+if(matchMedia('(prefers-reduced-motion: reduce)').matches) Chart.defaults.animation=false;
+const axisY=(o={})=>({border:{display:false},grid:{color:'#F1F5F9',drawTicks:false},ticks:{padding:8},...o});
+const axisX={border:{display:false},grid:{display:false},ticks:{padding:6}};
+const hover=(e,els,chart)=>{ chart.canvas.style.cursor=els.length?'pointer':'default'; };
+const metaPlugin={id:'meta',afterDatasetsDraw(c,_,o){ if(!o||o.value==null) return; const y=c.scales[o.axis||'y']; if(!y) return; const py=y.getPixelForValue(o.value); const {left,right}=c.chartArea; const x=c.ctx;
+  x.save(); x.strokeStyle=o.color||'#475569'; x.setLineDash([5,4]); x.lineWidth=1.5; x.beginPath(); x.moveTo(left,py); x.lineTo(right,py); x.stroke(); x.setLineDash([]);
+  x.fillStyle=o.color||'#475569'; x.font='600 10.5px Montserrat'; x.textAlign='right'; x.fillText(o.label,right,py-6); x.restore(); }};
+Chart.register(metaPlugin);
+
+/* ===================== meses ===================== */
+const etiquetaMes=m=>`${MESES[m.mes-1]} ${m.anio}`;
+function setMes(k){ if(k===mesSel) return; mesSel=k; M=D.meses.find(x=>x.clave===k); cerrar(); pintar(); window.scrollTo({top:0,behavior:'smooth'}); }
+function pintarMeses(){
+  const L=[...D.meses].reverse();
+  $('mlist').innerHTML=L.map(m=>{ const v=m.totales.cumplimiento;
+    return `<li><button type="button" data-k="${m.clave}" aria-pressed="${m.clave===mesSel}"><span class="md ${estRitmo(v,m)}"></span>${etiquetaMes(m)}<span class="mv">${pct(v)}</span></button></li>`; }).join('');
+  $('mmonths').innerHTML=L.map(m=>`<button type="button" data-k="${m.clave}" aria-pressed="${m.clave===mesSel}">${MES3[m.mes-1]} ${m.anio}</button>`).join('');
+  document.querySelectorAll('#mlist button,#mmonths button').forEach(b=>b.onclick=()=>setMes(b.dataset.k));
+}
+
+/* ===================== medidor ===================== */
+function gauge(v,{meta=null,color}={}){
+  const r=40, C=2*Math.PI*r, f=Math.max(0,Math.min(v??0,1));
+  const mt=meta==null?'':(()=>{ const a=Math.min(meta,1)*2*Math.PI; const x1=48+(r-9)*Math.cos(a), y1=48+(r-9)*Math.sin(a), x2=48+(r+9)*Math.cos(a), y2=48+(r+9)*Math.sin(a);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>`; })();
+  return `<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="${r}" fill="none" stroke="#F1F5F9" stroke-width="10"/>
+    ${v==null||f===0?'':`<circle cx="48" cy="48" r="${r}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${Math.max(C*f,.01)} ${C}"/>`}${mt}</svg>`;
+}
+
+/* ===================== pintado ===================== */
+function pintar(){
+  const T=M.totales, dh=M.diasHabiles, e=esperado(M), i=M.mes-1, fin=cerrado(M);
+  const espU=e!=null?Math.round(T.plan*e):null, brecha=espU!=null?T.entregadas-espU:null;
+  const porDia=dh.restantes?T.falta/dh.restantes:null, promReal=dh.transcurridos?T.entregadas/dh.transcurridos:null;
+  const st=estRitmo(T.cumplimiento,M);
+  pintarMeses();
+
+  const pub=D.generado?new Date(D.generado):null, viejo=pub&&Date.now()-pub>3*864e5;
+  const pubTxt=pub?pub.toLocaleString('es-CO',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+  $('status').innerHTML=`<i class="${viejo?'old':''}"></i>Publicado <b>${pubTxt}</b>`;
+  $('tbSub').textContent=`${CONFIG.empresa} · ${etiquetaMes(M)}`;
+  $('fuente').textContent=`${M.archivo} · hoja ${M.hoja}`;
+  $('pubFoot').textContent='Última publicación: '+pubTxt;
+  const R=M.responsables||{};
+  $('firmas').innerHTML=[['Elaboró',R.elaboro],['Revisó',R.reviso],['Aprobó',R.aprobo],['Versión',R.version]].filter(x=>x[1]).map(([k,v])=>`<span>${k}: <b>${esc(v)}</b></span>`).join('');
+
+  /* portada */
+  $('eyebrow').textContent=`${etiquetaMes(M)} · corte ${fd(M.corte)}`;
+  $('h1').innerHTML=`Cumplimiento del plan de producción <span>·&nbsp;${MESES[i]}</span>`;
+  const fr=[];
+  fr.push(`Al ${fd(M.corte)} se han entregado <b>${n0(T.entregadas)} de ${n0(T.plan)} unidades</b> del plan del mes (<span class="${st}">${pct(T.cumplimiento)}</span>).`);
+  if(!fin&&e!=null) fr.push(`Con ${dh.transcurridos} de ${dh.total} días hábiles transcurridos, el ritmo esperado era <b>${pct(e)}</b> (${n0(espU)} unidades): el avance va <span class="${brecha>=0?'ok':'bad'}">${n0(Math.abs(brecha))} unidades ${brecha>=0?'por encima':'por debajo'}</span> de ese ritmo.`);
+  if(fin) fr.push(`El mes cerró con un cumplimiento de <span class="${T.cumplimiento>=CONFIG.metaCumplimiento?'ok':'bad'}">${pct(T.cumplimiento)}</span> frente a una meta de ${pct(CONFIG.metaCumplimiento)}.`);
+  if(!fin&&T.falta) fr.push(`Para cerrar el plan faltan <b>${n0(T.falta)} unidades</b> en ${dh.restantes} días hábiles: <b>${n0(Math.ceil(porDia))} por día</b>.`);
+  fr.push(`De ${T.refsConPlan} referencias con plan, <b>${T.completas}</b> están completas, <b>${T.iniciadas}</b> en proceso y <b>${T.sinIniciar}</b> sin entregas.`);
+  $('lead').innerHTML=fr.join(' ');
+  const av=[...(M.avisos||[])]; if(viejo&&!DATOS_INCRUSTADOS) av.unshift('El informe no se ha publicado en los últimos 3 días.');
+  if(DATOS_INCRUSTADOS) av.push('Vista previa con los datos incrustados del Excel.');
+  $('notices').innerHTML=av.map(a=>`<div class="notice">⚠ ${esc(a)}</div>`).join('');
+
+  /* indicadores */
+  const stTxt={ok:'Al ritmo esperado',warn:'Cerca del ritmo',bad:'Por debajo del ritmo',neu:'Sin referencia'};
+  const gcol=s=>s==='bad'?css('bad'):s==='warn'?css('warn'):s==='ok'?css('ok'):css('brand');
+  const sc=(k,label,val,ratio,meta,s,ctx,dl,gtxt,tag)=>`<div class="card sc tap" tabindex="0" role="button" data-k="${k}">
+    <div class="sc-top"><div style="min-width:0"><div class="k">${label}</div><div class="v">${val}</div></div>
+    ${ratio===false?'':`<div class="gauge" title="${ctx}">${gauge(ratio,{meta,color:gcol(s)})}<div class="gv"><b>${gtxt??(ratio==null?'—':fmt.format(Math.min(ratio,9.99)*100)+'%')}</b><span style="font-size:9.5px">${ctx}</span></div></div>`}</div>
+    <div class="sc-foot"><span class="tagS ${s}"><i></i>${tag||stTxt[s]}</span>${dl}</div>
+    <span class="more">Ver detalle ${ARR}</span></div>`;
+  const ico={cum:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+    rit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>',
+    ref:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8l3.5 2.5-1.3 4H9.8l-1.3-4Z"/></svg>'};
+  const grp=(ic,t,sub,body)=>`<div class="grp"><div class="grp-h"><i>${ico[ic]}</i><b>${t}</b><span>${sub}</span></div><div class="items">${body}</div></div>`;
+  const pRefs=T.refsConPlan?T.completas/T.refsConPlan:null, pIni=T.refsConPlan?(T.completas+T.iniciadas)/T.refsConPlan:null;
+  $('score').innerHTML=
+    grp('cum','Cumplimiento',`Meta ${pct(CONFIG.metaCumplimiento)}`,
+      sc('cump','Cumplimiento del plan',`${pct(T.cumplimiento)}<small>${n0(T.entregadas)} de ${n0(T.plan)} unidades</small>`,T.cumplimiento,fin?CONFIG.metaCumplimiento:e,st,fin?'vs. meta':'de avance',
+        `<span class="dl">Esperado hoy <b>${pct(fin?CONFIG.metaCumplimiento:e)}</b></span>`)
+     +sc('falta','Unidades por entregar',`${n0(T.falta)}<small>${T.excesos?n0(T.excesos)+' unidades en exceso':'sin excesos sobre el plan'}</small>`,T.plan?T.falta/T.plan:null,null,'neu','del plan',
+        `<span class="dl">${fin?'Mes cerrado':`${dh.restantes} días hábiles restantes`}</span>`,null,'Pendiente'))
+   +grp('rit','Ritmo',`${dh.transcurridos} de ${dh.total} días hábiles`,
+      sc('ritmo','Entregado vs. ritmo esperado',`${brecha==null?'—':(brecha>=0?'+':'−')+n0(Math.abs(brecha))}<small>unidades frente a las ${n0(espU)} esperadas a la fecha</small>`,espU?Math.min(T.entregadas/espU,1):null,null,st,'del ritmo',
+        `<span class="dl">Promedio real <b>${promReal==null?'—':n0(promReal)}</b>/día</span>`,espU?fmt.format(T.entregadas/espU*100)+'%':null)
+     +sc('necesario','Necesario por día hábil',`${porDia==null?'—':n0(Math.ceil(porDia))}<small>unidades/día para cerrar el plan</small>`,false,null,porDia!=null&&promReal!=null?(promReal>=porDia?'ok':promReal>=porDia*.85?'warn':'bad'):'neu','',
+        `<span class="dl">Plan parejo <b>${dh.total?n0(Math.ceil(T.plan/dh.total)):'—'}</b>/día</span>`,null,porDia==null?'Mes cerrado':promReal>=porDia?'El ritmo actual alcanza':'El ritmo actual no alcanza'))
+   +grp('ref','Referencias',`${T.refsConPlan} con plan`,
+      sc('refs','Referencias completas',`${T.completas} <span style="color:var(--faint);font-weight:300">/ ${T.refsConPlan}</span><small>${T.iniciadas} en proceso · ${T.sinIniciar} sin entregas</small>`,pRefs,null,estRitmo(pRefs,M),'completas',
+        `<span class="dl">Con entregas <b>${pct(pIni)}</b></span>`)
+     +sc('cons','Construcción con mayor faltante',(()=>{ const c=[...M.construcciones].sort((a,b)=>b.falta-a.falta)[0]; return c?`${esc(nom(c.etiqueta))}<small>${n0(c.falta)} unidades por entregar (${pct(c.cumplimiento)} cumplido)</small>`:'—'; })(),false,null,'neu','',
+        `<span class="dl">${M.construcciones.filter(c=>c.plan).length} construcciones con plan</span>`,null,'Prioridad'));
+  $('score').querySelectorAll('[data-k]').forEach(el=>{ const go=()=>abrirKpi(el.dataset.k); el.onclick=go; el.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); go(); } }; });
+
+  pintarConstrucciones(); pintarAvance(); pintarIfas(); pintarRefs(); pintarOtros(); pintarHistorico();
+}
+
+const consPrincipales=()=>{ const b=(M.portada[0]||{}).nombre; return M.construcciones.filter(c=>!c.bloque||c.bloque===b); };
+function pintarConstrucciones(){
+  const e=esperado(M), fin=cerrado(M), L=consPrincipales();
+  $('cons').innerHTML=L.map((c,j)=>{ const s=c.plan?estRitmo(c.cumplimiento,M):'neu';
+    return `<div class="card ln tap ${c.plan?'':'dim'}" tabindex="0" role="button" data-j="${j}">
+      <div class="ln-h"><div><b>${esc(nom(c.etiqueta))}</b><small>${c.refsConPlan} de ${c.refs} referencias con plan</small></div>${c.plan?pill(s,s==='ok'?'Al ritmo':s==='warn'?'Cerca':'Atrasada'):pill('off','Sin plan')}</div>
+      <div class="ln-m"><div><b>${n0(c.plan)}</b><span>Plan</span></div><div><b>${n0(c.entregadas)}</b><span>Entregadas</span></div><div><b>${n0(c.falta)}</b><span>Faltan</span></div></div>
+      ${c.plan?`<div><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:6px"><span>Cumplimiento</span><b style="color:var(--ink)">${pct(c.cumplimiento)}</b></div>${barra(c.cumplimiento,fin?CONFIG.metaCumplimiento:e)}</div>`:''}
+      <div class="ln-f"><span>${c.completas} completas · ${c.iniciadas} en proceso</span><span class="more">Detalle ${ARR}</span></div></div>`; }).join('');
+  $('cons').querySelectorAll('[data-j]').forEach(el=>{ const go=()=>abrirCons(L[+el.dataset.j]); el.onclick=go; el.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); go(); } }; });
+  const P=M.portada[0], tots=P?P.totales:[];
+  $('consTable').innerHTML=`<thead><tr><th>Construcción</th><th>Plan</th><th>Entregadas</th><th>Faltan</th><th>% cumplimiento</th><th>Excesos</th><th>Refs. con plan</th><th>Completas</th></tr></thead><tbody>`
+    +L.map((c,j)=>`<tr class="row" tabindex="0" data-j="${j}"><td>${esc(nom(c.etiqueta))}</td><td>${n0(c.plan)}</td><td>${n0(c.entregadas)}</td><td>${n0(c.falta)}</td><td>${pct(c.cumplimiento)}</td><td>${n0(c.excesos)}</td><td>${c.refsConPlan}</td><td>${c.completas}</td></tr>`).join('')
+    +tots.map(t=>`<tr class="tot"><td>${esc(nom(t.categoria))}</td><td>${n0(t.plan)}</td><td>${n0(t.entregada)}</td><td>${n0(Math.max(t.plan-t.entregada,0))}</td><td>${pct(t.cumplimiento)}</td><td>${n0(t.excesos)}</td><td></td><td></td></tr>`).join('')+`</tbody>`;
+  $('consTable').querySelectorAll('tr.row').forEach(tr=>{ const go=()=>abrirCons(L[+tr.dataset.j]); tr.onclick=go; tr.onkeydown=ev=>{ if(ev.key==='Enter') go(); }; });
+  $('cons').hidden=vistaCons!=='tiles'; $('consTableBox').hidden=vistaCons!=='table';
+
+  const LP=L.filter(c=>c.plan||c.entregadas);
+  const bars=(id,arr,click)=>mk(id,{type:'bar',data:{labels:arr.map(c=>nom(c.etiqueta||c.nombre)),datasets:[
+      {label:'Plan',data:arr.map(c=>c.plan),backgroundColor:css('brand-pale'),maxBarThickness:16},
+      {label:'Entregadas',data:arr.map(c=>c.entregadas),backgroundColor:css('brand'),maxBarThickness:16}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,onHover:click?hover:undefined,onClick:click?(ev,els)=>{ if(els.length) click(arr[els[0].index]); }:undefined,
+      datasets:{bar:{categoryPercentage:.72,barPercentage:.9}},interaction:{mode:'index',intersect:false,axis:'y'},
+      scales:{x:axisY({beginAtZero:true,ticks:{callback:v=>fmt.format(v),padding:8}}),y:axisX},
+      plugins:{tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${n0(c.raw)} unidades`,afterBody:it=>{ const x=arr[it[0].dataIndex]; return `Cumplimiento: ${pct(x.cumplimiento)}`; },footer:()=>click?'Clic para ver las referencias':''}}}}});
+  bars('cCons',LP,abrirCons);
+  bars('cFam',M.familias.filter(f=>f.plan||f.entregadas),null);
+}
+
+function pintarAvance(){
+  const T=M.totales, dh=M.diasHabiles, dias=dh.lista, corte=M.corte;
+  const porDia=Object.fromEntries(M.entregasPorDia.map(x=>[x.fecha,x.unidades]));
+  /* entregas en días no hábiles se suman al día hábil siguiente (o al último) */
+  const diario=dias.map(()=>0);
+  Object.entries(porDia).forEach(([f,u])=>{ let k=dias.findIndex(d=>d>=f); if(k<0) k=dias.length-1; diario[k]+=u; });
+  let acc=0; const real=dias.map((d,k)=>{ acc+=diario[k]; return !corte||d<=corte?acc:null; });
+  const esp=dias.map((_,k)=>Math.round(T.plan*(k+1)/dias.length));
+  $('tSub').textContent=`${MESES[M.mes-1]} ${M.anio} · ${dh.total} días hábiles (lunes a viernes sin festivos; se configura en el script).`;
+  mk('cAvance',{data:{labels:dias.map(fds),datasets:[
+      {type:'bar',label:'Entregas del día',data:diario.map((v,k)=>real[k]==null?null:v),backgroundColor:css('brand-pale'),maxBarThickness:18,order:3},
+      {type:'line',label:'Acumulado real',data:real,borderColor:css('brand'),pointBorderColor:css('brand'),order:1},
+      {type:'line',label:'Ritmo esperado',data:esp,borderColor:css('slate'),borderDash:[5,4],pointRadius:0,pointHoverRadius:4,order:2}]},
+    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      scales:{y:axisY({beginAtZero:true,ticks:{callback:v=>fmt.format(v),padding:8}}),x:{...axisX,ticks:{padding:6,maxRotation:0,autoSkip:true,autoSkipPadding:10}}},
+      plugins:{meta:{value:T.plan,label:'Plan '+n0(T.plan)},tooltip:{callbacks:{label:c=>c.raw==null?null:` ${c.dataset.label}: ${n0(c.raw)} u.`}}}}});
+  const ult=M.ifas.filter(x=>x.fecha).slice(-1)[0];
+  const prom=dh.transcurridos?T.entregadas/dh.transcurridos:null, nec=dh.restantes?T.falta/dh.restantes:null;
+  const proy=prom!=null?Math.min(T.entregadas+prom*dh.restantes,Infinity):null;
+  $('facts').innerHTML=`
+    <div class="fact"><span>Promedio real por día hábil</span><b>${prom==null?'—':n0(prom)+' u.'}</b><small>${dh.transcurridos} días hábiles transcurridos</small></div>
+    <div class="fact"><span>Necesario por día hábil</span><b>${nec==null?'—':n0(Math.ceil(nec))+' u.'}</b><small>${nec==null?'Mes cerrado':dh.restantes+' días hábiles restantes'}</small></div>
+    <div class="fact"><span>Proyección al cierre con el ritmo actual</span><b>${proy==null?'—':n0(proy)} u.</b><small>${proy==null||!T.plan?'':pct(proy/T.plan)+' del plan'}</small></div>
+    <div class="fact"><span>Última entrega registrada</span><b>${ult?fds(ult.fecha):'—'}</b><small>${ult?'IFA '+esc(ult.ifa)+' · '+n0(ult.unidades)+' u.':'Sin IFA con fecha'}</small></div>`;
+}
+
+function pintarIfas(){
+  const I=M.ifas;
+  $('ifaTable').innerHTML=I.length?`<thead><tr><th>IFA N°</th><th>Fecha</th><th>Referencias</th><th>Construcciones</th><th>Unidades</th><th>% del plan</th></tr></thead><tbody>`
+    +I.map((x,j)=>`<tr class="row" tabindex="0" data-j="${j}"><td>${esc(x.ifa??'—')}</td><td>${fd(x.fecha)}</td><td>${x.detalle.length}</td><td>${esc([...new Set(x.detalle.map(d=>nom(d.construccion)))].join(', '))}</td><td>${n0(x.unidades)}</td><td>${M.totales.plan?pct(x.unidades/M.totales.plan):'—'}</td></tr>`).join('')
+    +`<tr class="tot"><td>Total</td><td></td><td>${I.reduce((s,x)=>s+x.detalle.length,0)}</td><td></td><td>${n0(I.reduce((s,x)=>s+x.unidades,0))}</td><td>${pct(M.totales.cumplimiento)}</td></tr></tbody>`
+    :`<tbody><tr><td><div class="empty" style="margin:10px 0">Aún no hay entregas (IFA) registradas este mes.</div></td></tr></tbody>`;
+  $('ifaTable').querySelectorAll('tr.row').forEach(tr=>{ const go=()=>abrirIfa(I[+tr.dataset.j]); tr.onclick=go; tr.onkeydown=ev=>{ if(ev.key==='Enter') go(); }; });
+}
+
+const FILTROS={plan:r=>r.plan>0, sin:r=>r.plan>0&&!r.entregadas, proc:r=>r.plan>0&&r.entregadas>0&&r.entregadas<r.plan, comp:r=>r.plan>0&&r.entregadas>=r.plan, exc:r=>r.excesos>0, todas:()=>true};
+function tablaRefs(A,{cons=true,click=true}={}){
+  const e=cerrado(M)?null:esperado(M);
+  const cols=[['codigo','Código'],['descripcion','Descripción','tx'],...(cons?[['construccion','Construcción','tx']]:[]),['plan','Plan'],['entregadas','Entregadas'],['falta','Faltan'],['cumplimiento','Cumplimiento'],['estado','Estado'],['ult','Última IFA']];
+  return `<thead><tr>${cols.map(([k,t,c])=>`<th class="sort ${c||''} ${orden.k===k?'on':''}" data-k="${k}">${t}${orden.k===k?(orden.d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`
+    +(A.length?A.map(r=>{ const u=r.entregas.slice(-1)[0];
+      return `<tr class="${click?'row':''}" tabindex="0" data-c="${esc(r.codigo)}"><td>${esc(r.codigo)}</td><td class="tx">${esc(r.descripcion)}</td>${cons?`<td class="tx">${esc(nom(r.construccion))}</td>`:''}<td>${n0(r.plan)}</td><td>${n0(r.entregadas)}</td><td>${n0(r.falta)}</td>
+        <td><div class="pb">${r.plan?pct(r.cumplimiento):'—'}${r.plan?barra(r.cumplimiento,e):''}</div></td><td>${estRef(r)}</td><td>${u?esc(u.ifa)+(u.fecha?' · '+fds(u.fecha).replace(' de ',' '):''):'—'}</td></tr>`; }).join('')
+      :`<tr><td colspan="${cols.length}"><div class="empty">No hay referencias con este filtro.</div></td></tr>`)
+    +(A.length>1?`<tr class="tot"><td>Total</td><td></td>${cons?'<td></td>':''}<td>${n0(A.reduce((s,r)=>s+r.plan,0))}</td><td>${n0(A.reduce((s,r)=>s+r.entregadas,0))}</td><td>${n0(A.reduce((s,r)=>s+r.falta,0))}</td><td>${(()=>{ const p=A.reduce((s,r)=>s+r.plan,0); return p?pct(A.reduce((s,r)=>s+r.entregadas,0)/p):'—'; })()}</td><td></td><td></td></tr>`:'')+`</tbody>`;
+}
+function ordenar(A){ const k=orden.k, d=orden.d;
+  const val=r=>k==='estado'?(r.plan?(r.entregadas>=r.plan?3:r.entregadas?2:1):0):k==='ult'?((r.entregas.slice(-1)[0]||{}).fecha||''):r[k];
+  return [...A].sort((a,b)=>{ const x=val(a), y=val(b); if(x==null&&y==null) return 0; if(x==null) return 1; if(y==null) return -1; return (typeof x==='string'?x.localeCompare(y,'es'):x-y)*d; }); }
+function enlazarTabla(id,rep){ const t=$(id);
+  t.querySelectorAll('th.sort').forEach(th=>th.onclick=()=>{ const k=th.dataset.k; orden=orden.k===k?{k,d:-orden.d}:{k,d:['codigo','descripcion','construccion'].includes(k)?1:-1}; rep(); });
+  t.querySelectorAll('tr.row').forEach(tr=>{ const go=()=>abrirRef(M.referencias.find(r=>r.codigo===tr.dataset.c)); tr.onclick=go; tr.onkeydown=ev=>{ if(ev.key==='Enter') go(); }; }); }
+function pintarRefs(){
+  const qq=norm(q), A=ordenar(M.referencias.filter(FILTROS[filtroRef]).filter(r=>!qq||norm(r.codigo+' '+r.descripcion).includes(qq)));
+  document.querySelectorAll('#refSeg button').forEach(b=>{ const n=M.referencias.filter(FILTROS[b.dataset.f]).length; b.setAttribute('aria-pressed',b.dataset.f===filtroRef); b.textContent=b.textContent.replace(/ · \d+$/,'')+' · '+n; });
+  $('refCount').textContent=`${A.length} referencia${A.length===1?'':'s'}`;
+  $('refTable').innerHTML=tablaRefs(A); enlazarTabla('refTable',pintarRefs);
+}
+
+function tablaSimple(t){ if(!t||!t.filas.length) return '<div class="empty">Sin registros este mes.</div>';
+  const cols=t.columnas.map((c,k)=>({c,k})).filter(({k})=>t.filas.some(f=>f[k]!=null&&f[k]!==''));
+  return `<div class="tw"><table class="otbl"><thead><tr>${cols.map(x=>`<th>${esc(x.c)}</th>`).join('')}</tr></thead><tbody>${t.filas.map(f=>`<tr>${cols.map(x=>`<td>${esc(typeof f[x.k]==='number'?fmt.format(f[x.k]):f[x.k]??'—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="small" style="margin:10px 0 0">${t.filas.length} registro${t.filas.length===1?'':'s'}.</p>`; }
+function pintarOtros(){
+  const V=M.portada.slice(1);
+  $('velez').innerHTML=V.length?V.map(b=>[...b.filas,...b.totales].map(f=>`<li><div class="k">${esc(nom(f.categoria))}<span>${f.plan?pct(f.cumplimiento)+' cumplido':'Sin plan'}</span></div><div class="n">${n0(f.entregada)} / ${n0(f.plan)}<small>entregadas / plan</small></div></li>`).join('')).join('')
+    :'<li><span class="small">La hoja PORTADA no tiene bloque Vélez.</span></li>';
+  $('segundas').innerHTML=tablaSimple(M.segundas);
+  $('adelantados').innerHTML=tablaSimple(M.ifasAdelantados);
+}
+
+function pintarHistorico(){
+  const L=D.meses;
+  $('histTable').innerHTML=`<thead><tr><th>Mes</th><th>Plan</th><th>Entregadas</th><th>% cumpl.</th><th>Completas</th><th>Corte</th></tr></thead><tbody>`
+    +[...L].reverse().map(m=>`<tr class="row" tabindex="0" data-k="${m.clave}" ${m.clave===mesSel?'style="background:var(--brand-soft)"':''}><td>${etiquetaMes(m)}</td><td>${n0(m.totales.plan)}</td><td>${n0(m.totales.entregadas)}</td><td><span class="tagS ${estRitmo(m.totales.cumplimiento,m)}"><i></i>${pct(m.totales.cumplimiento)}</span></td><td>${m.totales.completas} / ${m.totales.refsConPlan}</td><td>${fds(m.corte).replace(' de ',' ')}</td></tr>`).join('')+`</tbody>`;
+  $('histTable').querySelectorAll('tr.row').forEach(tr=>{ tr.onclick=()=>setMes(tr.dataset.k); tr.onkeydown=ev=>{ if(ev.key==='Enter') setMes(tr.dataset.k); }; });
+  $('histSub').textContent=L.length>1?'Unidades entregadas ÷ plan. Los meses en curso muestran el avance a la fecha de corte.':'Solo hay un mes publicado; la gráfica crece con cada Excel nuevo.';
+  mk('cHist',{type:'bar',data:{labels:L.map(m=>`${MES3[m.mes-1]} ${String(m.anio).slice(2)}`),datasets:[{label:'% cumplimiento',data:L.map(m=>m.totales.cumplimiento==null?null:+(m.totales.cumplimiento*100).toFixed(1)),
+      backgroundColor:L.map(m=>m.clave===mesSel?css('brand'):tint(css('brand'),.45)),maxBarThickness:36}]},
+    options:{maintainAspectRatio:false,onHover:hover,onClick:(ev,els)=>{ if(els.length) setMes(L[els[0].index].clave); },
+      scales:{y:axisY({beginAtZero:true,suggestedMax:100,ticks:{callback:v=>v+'%',padding:8}}),x:axisX},
+      plugins:{meta:{value:CONFIG.metaCumplimiento*100,label:'Meta '+pct(CONFIG.metaCumplimiento)},tooltip:{callbacks:{label:c=>` Cumplimiento: ${fmt1.format(c.raw)}%`,footer:()=>'Clic para ver el mes'}}}}});
+}
+
+/* ===================== panel de detalle ===================== */
+let lastFocus=null;
+function abrir(eye,t,s,html,after){ lastFocus=document.activeElement; $('drEye').textContent=eye; $('drTitle').textContent=t; $('drSub').textContent=s; $('drBody').innerHTML=html; $('drBody').scrollTop=0;
+  document.body.classList.add('open'); $('drClose').focus(); requestAnimationFrame(()=>after&&after()); }
+function cerrar(){ if(!document.body.classList.contains('open')) return; document.body.classList.remove('open'); if(lastFocus&&lastFocus.focus) lastFocus.focus({preventScroll:true}); }
+$('drClose').onclick=cerrar; $('scrim').onclick=cerrar; document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') cerrar(); });
+const legOpts={display:true,position:'bottom',labels:{boxWidth:10,boxHeight:10,padding:14}};
+
+function abrirCons(c){
+  const A=ordenar(M.referencias.filter(r=>r.construccion===c.nombre&&(r.plan||r.entregadas)));
+  const rep=()=>{ $('dRefs').innerHTML=tablaRefs(ordenar(A),{cons:false}); enlazarTabla('dRefs',rep); };
+  abrir('Construcción · '+etiquetaMes(M),nom(c.etiqueta),`${c.refsConPlan} referencias con plan de ${c.refs} en el programa`,
+   `<div class="minis"><div class="mini"><b>${n0(c.plan)}</b><span>Plan</span></div><div class="mini"><b>${n0(c.entregadas)}</b><span>Entregadas</span></div>
+    <div class="mini"><b>${n0(c.falta)}</b><span>Faltan</span></div><div class="mini"><b>${pct(c.cumplimiento)}</b><span>Cumplimiento</span></div><div class="mini"><b>${c.completas}</b><span>Refs. completas</span></div></div>
+    <h4>Referencias con plan o entregas</h4><div class="tw"><table class="otbl" id="dRefs"></table></div>
+    ${A.length?`<h4>Plan y entregas por referencia</h4><div class="cbox" style="height:${Math.max(180,A.length*30+60)}px"><canvas id="dChart"></canvas></div>`:''}`,
+   ()=>{ rep(); if(!A.length) return; const B=[...A].sort((a,b)=>b.plan-a.plan);
+     mk('dChart',{type:'bar',data:{labels:B.map(r=>r.codigo),datasets:[{label:'Plan',data:B.map(r=>r.plan),backgroundColor:css('brand-pale'),maxBarThickness:12},{label:'Entregadas',data:B.map(r=>r.entregadas),backgroundColor:css('brand'),maxBarThickness:12}]},
+       options:{indexAxis:'y',maintainAspectRatio:false,interaction:{mode:'index',intersect:false,axis:'y'},plugins:{legend:legOpts,tooltip:{callbacks:{title:it=>B[it[0].dataIndex].descripcion,label:c=>` ${c.dataset.label}: ${n0(c.raw)} u.`}}},scales:{x:axisY({beginAtZero:true,ticks:{callback:v=>fmt.format(v)}}),y:axisX}}}); });
+}
+function abrirRef(r){ if(!r) return;
+  abrir('Referencia · '+etiquetaMes(M),r.codigo,r.descripcion||'',
+   `<div class="minis"><div class="mini"><b>${n0(r.plan)}</b><span>Plan</span></div><div class="mini"><b>${n0(r.entregadas)}</b><span>Entregadas</span></div>
+    <div class="mini"><b>${n0(r.falta)}</b><span>Faltan</span></div><div class="mini"><b>${r.plan?pct(r.cumplimiento):'—'}</b><span>Cumplimiento</span></div>${r.excesos?`<div class="mini"><b>${n0(r.excesos)}</b><span>Excesos</span></div>`:''}</div>
+    <h4>Entregas (IFA)</h4>${r.entregas.length?`<div class="tw"><table class="otbl"><thead><tr><th>Entrega</th><th>IFA N°</th><th>Fecha</th><th>Cantidad</th><th>Acumulado</th></tr></thead><tbody>${(()=>{ let a=0; return r.entregas.map(x=>{ a+=x.cantidad; return `<tr><td>IFA ${x.n}</td><td>${esc(x.ifa??'—')}</td><td>${fd(x.fecha)}</td><td>${n0(x.cantidad)}</td><td>${n0(a)}${r.plan?' · '+pct(a/r.plan):''}</td></tr>`; }).join(''); })()}</tbody></table></div>`:'<div class="empty">Esta referencia aún no tiene entregas registradas.</div>'}
+    <h4>Datos de la referencia</h4><ul class="kv"><li><span>Construcción</span><b>${esc(nom(r.construccion))}</b></li><li><span>Familia</span><b>${esc(nom(r.familia)||'—')}</b></li><li><span>Estado</span><b>${estRef(r)}</b></li>
+    ${r.fechaEntrega?`<li><span>Fecha de entrega</span><b>${fd(r.fechaEntrega)}</b></li>`:''}${r.observacion?`<li><span>Observación</span><b style="text-align:right">${esc(r.observacion)}</b></li>`:''}</ul>`);
+}
+function abrirIfa(x){
+  abrir('Entrega · '+etiquetaMes(M),'IFA '+(x.ifa??'—'),`${fd(x.fecha)} · ${n0(x.unidades)} unidades en ${x.detalle.length} referencia${x.detalle.length===1?'':'s'}`,
+   `<div class="tw"><table class="otbl"><thead><tr><th>Código</th><th class="tx">Descripción</th><th class="tx">Construcción</th><th>Cantidad</th></tr></thead><tbody>${x.detalle.map(d=>`<tr class="row" data-c="${esc(d.codigo)}"><td>${esc(d.codigo)}</td><td class="tx">${esc(d.descripcion)}</td><td class="tx">${esc(nom(d.construccion))}</td><td>${n0(d.cantidad)}</td></tr>`).join('')}</tbody></table></div>`,
+   ()=>$('drBody').querySelectorAll('tr.row').forEach(tr=>tr.onclick=()=>abrirRef(M.referencias.find(r=>r.codigo===tr.dataset.c))));
+}
+function abrirKpi(k){
+  const T=M.totales, L=consPrincipales().filter(c=>c.plan||c.entregadas);
+  if(k==='refs'){ filtroRef='plan'; cerrar(); pintarRefs(); location.hash='#s-refs'; return; }
+  if(k==='cons'){ const c=[...M.construcciones].sort((a,b)=>b.falta-a.falta)[0]; if(c) abrirCons(c); return; }
+  if(k==='ritmo'||k==='necesario'){ location.hash='#s-avance'; return; }
+  const titulos={cump:['Cumplimiento del plan','Unidades entregadas (suma de las cantidades de todas las IFA) ÷ plan del mes'],falta:['Unidades por entregar','Plan − entregadas, por referencia (las entregas en exceso no compensan otras referencias)']};
+  const [t,s]=titulos[k];
+  abrir('Indicador · '+etiquetaMes(M),t,s,
+   `<div class="minis"><div class="mini"><b>${pct(T.cumplimiento)}</b><span>Cumplimiento</span></div><div class="mini"><b>${n0(T.entregadas)}</b><span>Entregadas</span></div><div class="mini"><b>${n0(T.plan)}</b><span>Plan</span></div><div class="mini"><b>${n0(T.falta)}</b><span>Faltan</span></div><div class="mini"><b>${pct(cerrado(M)?CONFIG.metaCumplimiento:esperado(M))}</b><span>${cerrado(M)?'Meta':'Esperado a la fecha'}</span></div></div>
+    <h4>Por construcción</h4><div class="tw"><table class="otbl"><thead><tr><th>Construcción</th><th>Plan</th><th>Entregadas</th><th>Faltan</th><th>Cumplimiento</th></tr></thead><tbody>${L.map(c=>`<tr class="row" data-n="${esc(c.nombre)}"><td>${esc(nom(c.etiqueta))}</td><td>${n0(c.plan)}</td><td>${n0(c.entregadas)}</td><td>${n0(c.falta)}</td><td>${pct(c.cumplimiento)}</td></tr>`).join('')}</tbody></table></div>
+    <h4>Referencias con mayor faltante</h4><div class="tw"><table class="otbl" id="dTop"></table></div>`,
+   ()=>{ $('drBody').querySelectorAll('tr.row[data-n]').forEach(tr=>tr.onclick=()=>abrirCons(M.construcciones.find(c=>c.nombre===tr.dataset.n)));
+     const prev=orden; orden={k:'falta',d:-1}; $('dTop').innerHTML=tablaRefs(ordenar(M.referencias.filter(r=>r.falta>0)).slice(0,10)); orden=prev; enlazarTabla('dTop',()=>{}); $('dTop').querySelectorAll('th.sort').forEach(th=>th.onclick=null); });
+}
+
+/* ===================== controles ===================== */
+document.querySelectorAll('#consView button').forEach(b=>b.onclick=()=>{ vistaCons=b.dataset.v; document.querySelectorAll('#consView button').forEach(x=>x.setAttribute('aria-pressed',x===b)); $('cons').hidden=vistaCons!=='tiles'; $('consTableBox').hidden=vistaCons!=='table'; });
+document.querySelectorAll('#refSeg button').forEach(b=>b.onclick=()=>{ filtroRef=b.dataset.f; pintarRefs(); });
+$('q').oninput=ev=>{ q=ev.target.value; if(q&&filtroRef!=='todas') filtroRef='todas'; pintarRefs(); };
+const secciones=['s-resumen','s-cons','s-avance','s-ifas','s-refs','s-otros','s-hist'];
+if('IntersectionObserver' in window){ const io=new IntersectionObserver(es=>{ es.forEach(x=>{ if(x.isIntersecting) document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+x.target.id)); }); },{rootMargin:'-30% 0px -60% 0px'});
+  secciones.forEach(id=>{ const el=$(id); if(el) io.observe(el); }); }
+
+/* ===================== carga ===================== */
+function pantalla(html){ $('screen').hidden=false; $('view').hidden=true; $('screen').innerHTML=`<div class="box">${html}</div>`; }
+async function leer(){
+  if(DATOS_INCRUSTADOS) return DATOS_INCRUSTADOS;
+  const r=await fetch(CONFIG.archivoDatos+'?t='+Date.now(),{cache:'no-store'});
+  if(r.status===404) throw Object.assign(new Error('sin publicar'),{code:404});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+async function actualizar(manual=false){
+  if(cargando) return; cargando=true; $('btnRefresh').classList.add('spin');
+  try{
+    const nuevo=await leer(); const antes=D&&D.generado;
+    if(!nuevo.meses||!nuevo.meses.length) throw new Error('Los datos publicados están vacíos.');
+    D=nuevo; ultimaLectura=new Date();
+    const pedido=decodeURIComponent((location.search.match(/[?&]mes=([\d-]+)/)||[])[1]||'');
+    if(!mesSel||!D.meses.some(m=>m.clave===mesSel)) mesSel=(D.meses.find(m=>m.clave===pedido)||D.meses[D.meses.length-1]).clave;
+    M=D.meses.find(m=>m.clave===mesSel);
+    $('screen').hidden=true; $('view').hidden=false; pintar();
+    if(manual) toast(antes&&antes===D.generado?'Ya estás viendo la última publicación.':'Informe actualizado con la última publicación del Excel.');
+  }catch(err){
+    console.error(err);
+    if(D) toast('No se pudo buscar una publicación nueva; se muestra la última cargada.');
+    else if(err.code===404) pantalla('<h2>El informe aún no se ha publicado</h2><p>Suba el Excel del mes a la carpeta <b>datos</b> del repositorio y espere 1 o 2 minutos a que GitHub lo publique.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button>');
+    else if(location.protocol==='file:') pantalla('<h2>Abra el informe desde GitHub Pages</h2><p>Al abrir <b>index.html</b> con doble clic el navegador no deja leer <b>data.json</b>. Use la dirección de GitHub Pages, o abra <b>vista_previa.html</b>, que trae los datos incluidos.</p>');
+    else pantalla(`<h2>No se pudo cargar el informe</h2><p>Revisa la conexión a internet e intenta de nuevo.</p><p class="small">${esc(err.message)}</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button>`);
+  }finally{ cargando=false; $('btnRefresh').classList.remove('spin'); }
+}
+$('btnRefresh').onclick=()=>actualizar(true);
+const fsb=$('btnFs');
+fsb.onclick=async()=>{ try{ document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen(); }catch(_){ toast('Usa la tecla F11 para pantalla completa.'); } };
+document.addEventListener('fullscreenchange',()=>fsb.querySelector('span').textContent=document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa');
+actualizar();
+if(!DATOS_INCRUSTADOS){
+  setInterval(()=>{ if(!document.hidden&&!document.body.classList.contains('open')) actualizar(); },CONFIG.refrescarMin*60000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&ultimaLectura&&Date.now()-ultimaLectura>CONFIG.refrescarMin*60000) actualizar(); });
+}
+</script>
+</body>
+</html>
