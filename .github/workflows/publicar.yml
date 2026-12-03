@@ -1,0 +1,59 @@
+# Publica el informe en GitHub Pages cada vez que se sube un Excel a la carpeta datos/
+name: Publicar informe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "datos/**"
+      - "index.html"
+      - "logo-golty.png"
+      - "scripts/**"
+      - ".github/workflows/publicar.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Instalar dependencias
+        run: pip install -r scripts/requirements.txt
+
+      - name: Leer el Excel y generar data.json
+        run: |
+          mkdir -p sitio
+          python scripts/generar_datos.py --datos datos --salida sitio
+          cp index.html sitio/
+          [ -f logo-golty.png ] && cp logo-golty.png sitio/ || true
+          touch sitio/.nojekyll
+
+      - name: Empaquetar el sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+
+      - name: Publicar en GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
